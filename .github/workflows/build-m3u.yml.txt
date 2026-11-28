@@ -1,0 +1,50 @@
+name: Build and Deploy Algeria M3U
+
+on:
+  schedule:
+    - cron: "0 */3 * * *" # Refresh every 3 hours before ~6h YouTube tokens expire
+  workflow_dispatch:     # Allows manual trigger from the Actions tab
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install latest yt-dlp
+        run: |
+          sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          sudo chmod a+rx /usr/local/bin/yt-dlp
+
+      - name: Generate algeria.m3u
+        run: |
+          mkdir -p public
+          python3 scripts/generate_m3u.py > public/algeria.m3u
+          cat public/algeria.m3u
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
